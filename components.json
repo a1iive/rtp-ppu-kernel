@@ -1,0 +1,23 @@
+{
+  "qsa": {
+    "repository": "https://github.com/a1iive/flash-attention-for-sail.git",
+    "revision": "f55561327113b743daf22c74e4098ccf6d4b6c49"
+  },
+  "nopad": {
+    "deepgemm": {
+      "repository": "https://github.com/t-head/DeepGEMM-for-sail",
+      "revision": "b6f7505b31ec258811600e11f50ad61d4b88b9c2",
+      "sha256": "07272a23e299714194a81440b5b3809f81dfe39f7b0c71e66dd1084ef364a133"
+    },
+    "actlize": {
+      "repository": "https://github.com/t-head/actlize",
+      "revision": "26f785df6c3056d411a070cde6ce99981ba0de7a",
+      "sha256": "68ec5eea855f03fa7ab06c2d780bf2b7278c00b36097b95cdbdeb9ec7ca132eb"
+    },
+    "fmt": {
+      "repository": "https://github.com/fmtlib/fmt",
+      "revision": "a79df4504cd4e42ed004b1113fb82171e62ed822",
+      "sha256": "c2561661329c1ef3fdb52a38922fa879e0877f7a06b392f3378bbeabcd488330"
+    }
+  }
+}

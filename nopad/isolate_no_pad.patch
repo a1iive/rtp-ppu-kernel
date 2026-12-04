@@ -1,0 +1,91 @@
+diff --git a/csrc/jit/compiler.hpp b/csrc/jit/compiler.hpp
+--- a/csrc/jit/compiler.hpp
++++ b/csrc/jit/compiler.hpp
+@@ -88,6 +88,9 @@
+         cache_dir_path = std::filesystem::path(get_env<std::string>("HOME")) / ".deep_gemm";
+         if (const auto env_cache_dir_path = get_env<std::string>("DG_JIT_CACHE_DIR"); not env_cache_dir_path.empty())
+             cache_dir_path = env_cache_dir_path;
++
++        // Keep this provider's code cache independent of the default DeepGEMM.
++        cache_dir_path /= "rtp_ppu_int8_nopad";
+ 
+         // The compiler flags applied to all derived compilers.
+         // Offline diagnostics are selected by the debug options below.
+diff --git a/csrc/jit/device_runtime.hpp b/csrc/jit/device_runtime.hpp
+--- a/csrc/jit/device_runtime.hpp
++++ b/csrc/jit/device_runtime.hpp
+@@ -9,7 +9,6 @@
+ #include <hggc_runtime_api.h>
+ #include <torch/version.h>
+ #include <torch/torch.h>
+-#include <ATen/cuda/CUDAContext.h>
+ #include <c10/cuda/CUDAStream.h>
+ 
+ #include "../utils/exception.hpp"
+@@ -83,53 +82,15 @@
+         return state.num_sms;
+     }
+ 
+-    // acBLASLt utils
+-    static constexpr size_t kAcblasLtWorkspaceSize = 32 * 1024 * 1024;
+-
+ public:
+-    acblasLtHandle_t acblaslt_handle = nullptr;
+-    torch::Tensor acblaslt_workspace;
+-    bool use_pytorch_managed_acblaslt_handle;
+-    bool use_temp_acblaslt_workspace;
+-
+-    explicit DeviceRuntime() {
+-        // Whether to use PyTorch acBLASLt
+-        // By default, we don't use it,
+-        // as `at::cuda::getCurrentCUDABlasLtHandle` has large CPU overhead with some PyTorch versions
+-        use_pytorch_managed_acblaslt_handle = get_env<int>("DG_USE_PYTORCH_ACBLASLT_HANDLE", 0) > 0;
+-#if not PYTORCH_SUPPORTS_GET_ACBLASLT_HANDLE
+-        DG_HOST_ASSERT(not use_pytorch_managed_acblaslt_handle and "PyTorch does not support to get acBLASLt handle");
+-#endif
+-
+-        // Whether to create workspace tensor on each call instead of holding one.
+-        // Enabled by compute-sanitizer tests, which trigger runtime errors
+-        // when the workspace tensor is destructed after driver shutdown.
+-        use_temp_acblaslt_workspace = get_env<int>("DG_USE_TEMP_ACBLASLT_WORKSPACE", 0) > 0;
+-
+-        if (not use_pytorch_managed_acblaslt_handle)
+-            DG_ACBLASLT_CHECK(acblasLtCreate(&acblaslt_handle));
+-
+-        if (not use_temp_acblaslt_workspace)
+-            acblaslt_workspace = torch::empty({kAcblasLtWorkspaceSize}, dtype(torch::kByte).device(at::kCUDA));
+-    }
+-
+-    ~DeviceRuntime() noexcept(false) {
+-        if (not use_pytorch_managed_acblaslt_handle)
+-            DG_ACBLASLT_CHECK(acblasLtDestroy(acblaslt_handle));
+-    }
+-
++    // This isolated provider only launches grouped INT8 JIT kernels.
++    // Keep the unused dense acBLASLt entry points out of its runtime state.
+     acblasLtHandle_t get_acblaslt_handle() const {
+-#if PYTORCH_SUPPORTS_GET_ACBLASLT_HANDLE
+-        if (use_pytorch_managed_acblaslt_handle)
+-            return at::cuda::getCurrentCUDABlasLtHandle();
+-#endif
+-        return acblaslt_handle;
++        TORCH_CHECK(false, "dense BLAS is unavailable in the INT8 no-pad provider");
+     }
+ 
+     torch::Tensor get_acblaslt_workspace() const {
+-        if (use_temp_acblaslt_workspace)
+-            return torch::empty({kAcblasLtWorkspaceSize}, dtype(torch::kByte).device(at::kCUDA));
+-        return acblaslt_workspace;
++        TORCH_CHECK(false, "dense BLAS is unavailable in the INT8 no-pad provider");
+     }
+ 
+     std::shared_ptr<hggcDeviceProp> get_prop() {
+@@ -219,7 +180,7 @@
+ // object, so `reinterpret_cast` is the only well-formed conversion. Kept here instead of at every
+ // launch site; after cudafy the two types coincide and the cast degenerates to a no-op.
+ inline hggcStream_t current_stream() {
+-    return reinterpret_cast<hggcStream_t>(at::cuda::getCurrentCUDAStream().stream());
++    return reinterpret_cast<hggcStream_t>(c10::cuda::getCurrentCUDAStream().stream());
+ }
+ 
+ } // namespace deep_gemm
