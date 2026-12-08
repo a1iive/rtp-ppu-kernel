@@ -16,7 +16,6 @@ VERSION = "0.1.0"
 TAG = "cp312-cp312-linux_x86_64"
 STEM = f"rtp_ppu_kernel-{VERSION}"
 DIST_INFO = f"{STEM}.dist-info"
-FILENAME = f"{STEM}-{TAG}.whl"
 
 
 def sha256(path):
@@ -62,11 +61,16 @@ def copy_component(output, path, module, tag):
         return licenses, {"file": path.name, "sha256": sha256(path), "native": native[0]}
 
 
-def build(qsa, nopad, destination):
+def build(qsa, nopad, destination, *, build_number=None):
+    if build_number is not None and build_number < 0:
+        raise ValueError("Wheel build number must be nonnegative")
+    build_tag = f"-{build_number}" if build_number is not None else ""
+    build_header = f"Build: {build_number}\n" if build_number is not None else ""
+    filename = f"{STEM}{build_tag}-{TAG}.whl"
     destination.mkdir(parents=True, exist_ok=True)
-    result = destination / FILENAME
+    result = destination / filename
     with TemporaryDirectory(dir=destination) as temp:
-        staged = Path(temp) / FILENAME
+        staged = Path(temp) / filename
         with WheelFile(staged, "w") as output:
             qsa_licenses, qsa_receipt = copy_component(output, qsa, "rtp_ppu_qsa", "cp310-abi3-linux_x86_64")
             nopad_licenses, nopad_receipt = copy_component(output, nopad, "rtp_ppu_int8_nopad", TAG)
@@ -83,6 +87,7 @@ def build(qsa, nopad, destination):
             write(output, f"{DIST_INFO}/METADATA", ("\n".join(metadata) + "\n").encode())
             write(output, f"{DIST_INFO}/WHEEL", (
                 f"Wheel-Version: 1.0\nGenerator: rtp-ppu-kernel\nRoot-Is-Purelib: false\nTag: {TAG}\n"
+                f"{build_header}"
             ).encode())
             write(output, f"{DIST_INFO}/top_level.txt", b"rtp_ppu_qsa\nrtp_ppu_int8_nopad\n")
             receipt = {"qsa": qsa_receipt, "nopad": nopad_receipt}
@@ -104,5 +109,6 @@ if __name__ == "__main__":
     parser.add_argument("--qsa", type=Path, required=True)
     parser.add_argument("--nopad", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--build-number", type=int)
     args = parser.parse_args()
-    print(json.dumps(build(args.qsa, args.nopad, args.out), indent=2))
+    print(json.dumps(build(args.qsa, args.nopad, args.out, build_number=args.build_number), indent=2))

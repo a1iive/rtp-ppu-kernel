@@ -1,7 +1,8 @@
 {
+  "build_number": 1,
   "qsa": {
     "repository": "https://github.com/a1iive/flash-attention-for-sail.git",
-    "revision": "f55561327113b743daf22c74e4098ccf6d4b6c49"
+    "revision": "1f640515e4bfc30e4dd96010408ed3fa300487a0"
   },
   "nopad": {
     "deepgemm": {

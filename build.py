@@ -92,7 +92,8 @@ def build_from_source(out):
         run(sys.executable, "setup.py", "bdist_wheel", "--dist-dir", nopad_dist, cwd=nopad, env=env)
         qsa_wheel, = qsa_dist.glob("*.whl")
         nopad_wheel, = nopad_dist.glob("*.whl")
-        print(json.dumps(build(qsa_wheel, nopad_wheel, out), indent=2))
+        receipt = build(qsa_wheel, nopad_wheel, out, build_number=SOURCES["build_number"])
+        print(json.dumps(receipt, indent=2))
 
 
 if __name__ == "__main__":
